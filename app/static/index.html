@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voice Studio</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 3v18M8 7v10M4 10v4M16 7v10M20 10v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <h1>Voice Studio</h1>
+          <p class="tagline" data-i18n="tagline">Local text-to-speech &amp; transcription</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="engine-status" class="status-pill loading">
+          <span class="dot"></span><span id="engine-status-text" data-i18n="status_checking">Checking engine…</span>
+        </span>
+        <div class="ui-lang" role="group" aria-label="Interface language">
+          <button id="ui-lang-en" class="ui-lang-btn active" type="button">EN</button>
+          <button id="ui-lang-tr" class="ui-lang-btn" type="button">TR</button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="tts">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span data-i18n="tab_tts">Text to Speech</span>
+      </button>
+      <button class="tab" data-tab="stt">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span data-i18n="tab_stt">Speech to Text</span>
+      </button>
+      <button class="tab" data-tab="convert">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 7h10v10H7z" stroke="currentColor" stroke-width="1.8"/><path d="M17 7v4h4M7 17v-4H3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-i18n="tab_convert">MP3 to WAV</span>
+      </button>
+      <button class="tab" data-tab="finetune">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h2M10 16h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="8" r="2" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="16" r="2" stroke="currentColor" stroke-width="1.8"/></svg>
+        <span data-i18n="tab_ft">Fine-tune</span>
+      </button>
+    </nav>
+
+    <!-- ══════════ TTS ══════════ -->
+    <section id="tts-panel" class="panel active">
+      <form id="tts-form" class="card">
+        <div class="field">
+          <div class="field-head">
+            <label for="tts-text" data-i18n="lbl_text">Text</label>
+            <span id="tts-charcount" class="charcount">0 / 5000</span>
+          </div>
+          <textarea id="tts-text" name="text" rows="6" maxlength="5000" required
+            data-i18n-placeholder="ph_text" placeholder="Type or paste the text you want to hear…"></textarea>
+          <div class="quick-samples">
+            <button type="button" class="chip" data-sample="en">English sample</button>
+            <button type="button" class="chip" data-sample="tr">Türkçe örnek</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="tts-language" data-i18n="lbl_language">Language</label>
+            <select name="language" id="tts-language"></select>
+          </div>
+          <div class="field">
+            <label for="tts-format" data-i18n="lbl_format">Output format</label>
+            <select name="format" id="tts-format">
+              <option value="mp3">MP3</option>
+              <option value="wav">WAV</option>
+            </select>
+          </div>
+        </div>
+        <div id="tts-mp3-bitrate-wrap" class="field">
+          <label for="tts-mp3-bitrate" data-i18n="lbl_mp3_bitrate">MP3 quality</label>
+          <select id="tts-mp3-bitrate" name="mp3_bitrate">
+            <option value="128">128 kbps</option>
+            <option value="192">192 kbps</option>
+            <option value="256">256 kbps</option>
+            <option value="320">320 kbps</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label data-i18n="lbl_voice">Voice</label>
+          <div id="voice-picker" class="voice-picker"></div>
+          <div id="voice-source" class="voice-source hidden">
+            <div class="recorder">
+              <div class="recorder-controls">
+                <button type="button" id="tts-record" class="btn btn-record">
+                  <span class="rec-dot"></span><span data-i18n="btn_record">Record</span>
+                </button>
+                <button type="button" id="tts-stop" class="btn btn-stop" disabled data-i18n="btn_stop">Stop</button>
+                <button type="button" id="tts-clear-rec" class="btn btn-ghost hidden" data-i18n="btn_clear">Clear</button>
+                <span id="tts-timer" class="timer hidden">0:00</span>
+              </div>
+              <audio id="tts-speaker-preview" class="preview hidden" controls></audio>
+              <p class="hint" data-i18n="hint_reference">Use 6–20 seconds of clean speech for best cloning quality.</p>
+            </div>
+            <label class="file-drop" id="tts-file-drop">
+              <input type="file" name="speaker" id="tts-speaker-file" accept="audio/*">
+              <span data-i18n="drop_or_browse">Drop an audio file here or click to browse</span>
+              <span id="tts-file-name" class="file-name"></span>
+            </label>
+            <div class="save-voice-row">
+              <label class="checkbox">
+                <input type="checkbox" id="tts-denoise-speaker">
+                <span data-i18n="lbl_denoise_speaker">Clean reference audio (noise reduction)</span>
+              </label>
+            </div>
+            <div class="save-voice-row">
+              <label class="checkbox">
+                <input type="checkbox" id="tts-save-voice">
+                <span data-i18n="lbl_save_voice">Save this voice to my library</span>
+              </label>
+              <input type="text" id="tts-save-voice-name" class="hidden" data-i18n-placeholder="ph_voice_name" placeholder="Voice name">
+            </div>
+          </div>
+          <div class="save-preset-row">
+            <input type="text" id="tts-preset-name" data-i18n-placeholder="ph_preset_name" placeholder="Preset name">
+            <button type="button" id="tts-save-preset" class="btn btn-ghost btn-sm" data-i18n="btn_save_preset">Save current settings</button>
+          </div>
+          <p class="hint" data-i18n="hint_save_preset">Save voice and all settings to reuse for the next generation.</p>
+          <div id="tts-preset-status" class="preset-status hidden"></div>
+        </div>
+
+        <details class="advanced">
+          <summary data-i18n="lbl_advanced">Advanced settings</summary>
+          <div class="advanced-body">
+            <div class="field slider-field">
+              <div class="field-head">
+                <label for="tts-speed" data-i18n="lbl_speed">Speed</label>
+                <span id="tts-speed-value" class="slider-value">1.0×</span>
+              </div>
+              <input type="range" id="tts-speed" name="speed" min="0.5" max="2" step="0.05" value="1">
+            </div>
+            <div class="field slider-field">
+              <div class="field-head">
+                <label for="tts-pitch" data-i18n="lbl_pitch">Voice pitch</label>
+                <span id="tts-pitch-value" class="slider-value">0</span>
+              </div>
+              <input type="range" id="tts-pitch" name="pitch" min="-12" max="12" step="1" value="0">
+              <p class="hint" data-i18n="hint_pitch">Left = deeper/thicker voice, right = higher/thinner voice.</p>
+            </div>
+            <div class="field slider-field">
+              <div class="field-head">
+                <label for="tts-volume" data-i18n="lbl_volume">Volume</label>
+                <span id="tts-volume-value" class="slider-value">100%</span>
+              </div>
+              <input type="range" id="tts-volume" name="volume" min="0.25" max="2" step="0.05" value="1">
+              <p class="hint" data-i18n="hint_volume">Adjust output loudness without changing speed or pitch.</p>
+            </div>
+            <div class="field slider-field">
+              <div class="field-head">
+                <label for="tts-sentence-pause" data-i18n="lbl_sentence_pause">Pause between sentences</label>
+                <span id="tts-sentence-pause-value" class="slider-value">0 ms</span>
+              </div>
+              <input type="range" id="tts-sentence-pause" name="sentence_pause_ms" min="0" max="1000" step="50" value="0">
+              <p class="hint" data-i18n="hint_sentence_pause">Adds silence between sentences for clearer pacing.</p>
+            </div>
+            <div class="field checkbox-group">
+              <label class="checkbox">
+                <input type="checkbox" id="tts-split-sentences" checked>
+                <span data-i18n="lbl_split_sentences">Split long text into sentences</span>
+              </label>
+              <label class="checkbox">
+                <input type="checkbox" id="tts-trim-silence">
+                <span data-i18n="lbl_trim_silence">Trim leading/trailing silence</span>
+              </label>
+              <label class="checkbox">
+                <input type="checkbox" id="tts-normalize">
+                <span data-i18n="lbl_normalize">Normalize loudness</span>
+              </label>
+              <label class="checkbox">
+                <input type="checkbox" id="tts-fade">
+                <span data-i18n="lbl_fade">Fade in/out (100 ms)</span>
+              </label>
+              <label class="checkbox">
+                <input type="checkbox" id="tts-denoise">
+                <span data-i18n="lbl_denoise">Reduce background noise</span>
+              </label>
+            </div>
+            <div class="field slider-field">
+              <div class="field-head">
+                <label for="tts-temperature" data-i18n="lbl_temperature">Expressiveness</label>
+                <span id="tts-temperature-value" class="slider-value">0.75</span>
+              </div>
+              <input type="range" id="tts-temperature" name="temperature" min="0.05" max="1.5" step="0.05" value="0.75">
+              <p class="hint" data-i18n="hint_temperature">Lower = more stable and monotone, higher = more varied and expressive.</p>
+            </div>
+            <div class="field slider-field">
+              <div class="field-head">
+                <label for="tts-top-p" data-i18n="lbl_top_p">Top-p (nucleus sampling)</label>
+                <span id="tts-top-p-value" class="slider-value">0.85</span>
+              </div>
+              <input type="range" id="tts-top-p" name="top_p" min="0.05" max="1" step="0.05" value="0.85">
+              <p class="hint" data-i18n="hint_top_p">Lower = more predictable output, higher = more diverse word choices.</p>
+            </div>
+            <div class="field slider-field">
+              <div class="field-head">
+                <label for="tts-repetition-penalty" data-i18n="lbl_repetition_penalty">Repetition penalty</label>
+                <span id="tts-repetition-penalty-value" class="slider-value">10.0</span>
+              </div>
+              <input type="range" id="tts-repetition-penalty" name="repetition_penalty" min="1" max="20" step="0.5" value="10">
+              <p class="hint" data-i18n="hint_repetition_penalty">Higher = less stuttering and repeated sounds.</p>
+            </div>
+            <div class="field slider-field">
+              <div class="field-head">
+                <label for="tts-top-k" data-i18n="lbl_top_k">Top-k</label>
+                <span id="tts-top-k-value" class="slider-value">50</span>
+              </div>
+              <input type="range" id="tts-top-k" name="top_k" min="0" max="100" step="1" value="50">
+              <p class="hint" data-i18n="hint_top_k">Lower = less random token selection during generation.</p>
+            </div>
+            <div class="field slider-field">
+              <div class="field-head">
+                <label for="tts-length-penalty" data-i18n="lbl_length_penalty">Length penalty</label>
+                <span id="tts-length-penalty-value" class="slider-value">1.0</span>
+              </div>
+              <input type="range" id="tts-length-penalty" name="length_penalty" min="0.5" max="2" step="0.05" value="1">
+              <p class="hint" data-i18n="hint_length_penalty">Higher = shorter output, lower = longer output.</p>
+            </div>
+            <div class="field">
+              <label for="tts-finetune" data-i18n="lbl_finetuned">Fine-tuned model</label>
+              <select name="finetune_id" id="tts-finetune">
+                <option value="" data-i18n="opt_base">None (base XTTS v2)</option>
+              </select>
+            </div>
+            <button type="button" id="tts-reset-advanced" class="btn btn-ghost btn-sm" data-i18n="btn_reset_defaults">Reset to defaults</button>
+          </div>
+        </details>
+
+        <div class="tts-submit-row">
+          <button type="submit" id="tts-submit" class="btn btn-primary btn-lg">
+            <span class="btn-label" data-i18n="btn_generate">Generate speech</span>
+            <span class="spinner hidden"></span>
+          </button>
+          <button type="button" id="tts-cancel" class="btn btn-stop btn-lg hidden" data-i18n="btn_stop">Stop</button>
+        </div>
+      </form>
+
+      <div id="tts-status" class="status hidden"></div>
+      <div id="tts-result" class="card result hidden">
+        <div class="result-head">
+          <h3 data-i18n="res_tts_title">Generated audio</h3>
+          <span id="tts-result-meta" class="meta"></span>
+        </div>
+        <audio id="tts-audio" controls></audio>
+        <div class="result-actions">
+          <a id="tts-download" class="btn btn-ghost" download="speech.mp3" data-i18n="btn_download">Download</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ STT ══════════ -->
+    <section id="stt-panel" class="panel">
+      <form id="stt-form" class="card">
+        <div class="field">
+          <label data-i18n="lbl_audio_input">Audio input</label>
+          <div class="recorder">
+            <div class="recorder-controls">
+              <button type="button" id="stt-record" class="btn btn-record">
+                <span class="rec-dot"></span><span data-i18n="btn_record">Record</span>
+              </button>
+              <button type="button" id="stt-stop" class="btn btn-stop" disabled data-i18n="btn_stop">Stop</button>
+              <button type="button" id="stt-clear-rec" class="btn btn-ghost hidden" data-i18n="btn_clear">Clear</button>
+              <span id="stt-timer" class="timer hidden">0:00</span>
+            </div>
+            <audio id="stt-preview" class="preview hidden" controls></audio>
+          </div>
+          <label class="file-drop" id="stt-file-drop">
+            <input type="file" name="file" id="stt-file" accept="audio/*,video/*">
+            <span data-i18n="drop_or_browse">Drop an audio file here or click to browse</span>
+            <span id="stt-file-name" class="file-name"></span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="stt-language" data-i18n="lbl_stt_language">Spoken language</label>
+          <select name="language" id="stt-language">
+            <option value="" data-i18n="opt_auto">Auto-detect</option>
+          </select>
+        </div>
+
+        <div class="field checkbox-group">
+          <label class="checkbox">
+            <input type="checkbox" id="stt-denoise">
+            <span data-i18n="lbl_denoise">Reduce background noise</span>
+          </label>
+        </div>
+
+        <button type="submit" id="stt-submit" class="btn btn-primary btn-lg">
+          <span class="btn-label" data-i18n="btn_transcribe">Transcribe</span>
+          <span class="spinner hidden"></span>
+        </button>
+      </form>
+
+      <div id="stt-status" class="status hidden"></div>
+      <div id="stt-result" class="card result hidden">
+        <div class="result-head">
+          <h3 data-i18n="res_stt_title">Transcript</h3>
+          <span id="stt-meta" class="meta"></span>
+        </div>
+        <pre id="stt-text"></pre>
+        <div class="result-actions">
+          <button type="button" id="stt-copy" class="btn btn-ghost" data-i18n="btn_copy">Copy text</button>
+          <button type="button" id="stt-download-txt" class="btn btn-ghost" data-i18n="btn_download_txt">Download .txt</button>
+          <button type="button" id="stt-toggle-segments" class="btn btn-ghost" data-i18n="btn_segments">Show timestamps</button>
+        </div>
+        <ol id="stt-segments" class="segments hidden"></ol>
+      </div>
+    </section>
+
+    <!-- ══════════ MP3 → WAV ══════════ -->
+    <section id="convert-panel" class="panel">
+      <form id="convert-form" class="card">
+        <div class="field">
+          <label data-i18n="lbl_mp3_input">MP3 file</label>
+          <label class="file-drop" id="convert-file-drop">
+            <input type="file" name="file" id="convert-file" accept=".mp3,audio/mpeg" required>
+            <span data-i18n="drop_mp3">Drop an MP3 file here or click to browse</span>
+            <span id="convert-file-name" class="file-name"></span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="convert-sample-rate" data-i18n="lbl_sample_rate">Sample rate</label>
+          <select name="sample_rate" id="convert-sample-rate">
+            <option value="" data-i18n="opt_original_sr">Keep original</option>
+            <option value="48000">48 kHz</option>
+            <option value="44100">44.1 kHz</option>
+            <option value="22050">22.05 kHz</option>
+            <option value="16000">16 kHz</option>
+          </select>
+          <p class="hint" data-i18n="hint_convert">Converts locally — no upload to the cloud.</p>
+        </div>
+
+        <button type="submit" id="convert-submit" class="btn btn-primary btn-lg">
+          <span class="btn-label" data-i18n="btn_convert">Convert to WAV</span>
+          <span class="spinner hidden"></span>
+        </button>
+      </form>
+
+      <div id="convert-status" class="status hidden"></div>
+      <div id="convert-result" class="card result hidden">
+        <div class="result-head">
+          <h3 data-i18n="res_convert_title">Converted audio</h3>
+          <span id="convert-result-meta" class="meta"></span>
+        </div>
+        <audio id="convert-audio" controls></audio>
+        <div class="result-actions">
+          <a id="convert-download" class="btn btn-ghost" download="converted.wav" data-i18n="btn_download">Download</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ Fine-tune ══════════ -->
+    <section id="finetune-panel" class="panel">
+      <form id="finetune-form" class="card">
+        <div class="grid-2">
+          <div class="field">
+            <label for="ft-name" data-i18n="lbl_model_name">Model name</label>
+            <input type="text" id="ft-name" name="name" placeholder="my-voice" required>
+          </div>
+          <div class="field">
+            <label for="ft-language" data-i18n="lbl_language">Language</label>
+            <select name="language" id="ft-language"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label data-i18n="lbl_training_audio">Training audio</label>
+          <label class="file-drop" id="ft-file-drop">
+            <input type="file" name="files" id="ft-files" accept="audio/*" multiple required>
+            <span data-i18n="drop_or_browse_multi">Drop audio files here or click to browse</span>
+            <span id="ft-file-name" class="file-name"></span>
+          </label>
+          <p class="hint" data-i18n="hint_training">At least ~2 minutes of clean speech total (wav/mp3/flac).</p>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="ft-epochs" data-i18n="lbl_epochs">Epochs</label>
+            <input type="number" id="ft-epochs" name="epochs" value="10" min="1" max="100">
+          </div>
+          <div class="field">
+            <label for="ft-batch" data-i18n="lbl_batch">Batch size</label>
+            <input type="number" id="ft-batch" name="batch_size" value="2" min="1" max="32">
+          </div>
+          <div class="field">
+            <label for="ft-grad" data-i18n="lbl_grad">Grad accum</label>
+            <input type="number" id="ft-grad" name="grad_accum" value="4" min="1" max="64">
+          </div>
+        </div>
+
+        <button type="submit" id="finetune-submit" class="btn btn-primary btn-lg">
+          <span class="btn-label" data-i18n="btn_finetune">Start fine-tuning</span>
+          <span class="spinner hidden"></span>
+        </button>
+      </form>
+
+      <div id="finetune-status" class="status hidden"></div>
+      <div class="card result">
+        <div class="result-head">
+          <h3 data-i18n="res_jobs_title">Jobs</h3>
+        </div>
+        <ul id="finetune-job-list" class="job-list"></ul>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>XTTS v2 · faster-whisper</span>
+      <a href="/docs" target="_blank" rel="noopener">API</a>
+    </footer>
+  </div>
+
+  <script src="/static/recorder.js"></script>
+  <script src="/static/i18n.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
