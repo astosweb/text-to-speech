@@ -17,10 +17,11 @@ Web UI highlights:
 
 ## Requirements
 
-- Python **3.9+** (3.10+ recommended)
+- Python **3.9+** (3.10+ recommended; coqui-tts supports up to 3.14)
 - **espeak-ng** (required by Coqui TTS for phonemes): `brew install espeak-ng`
 - ~4 GB RAM minimum (8 GB+ recommended)
 - Optional: NVIDIA GPU or Apple Silicon for faster inference
+- With **PyTorch 2.9+**, `torchcodec` is required for Coqui audio I/O (included via `coqui-tts[codec]` in `requirements.txt`)
 
 ## Setup
 
