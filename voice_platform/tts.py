@@ -6,6 +6,10 @@ from pathlib import Path
 from typing import Optional
 
 import torch
+
+from voice_platform.transformers_compat import apply_transformers_compat
+
+apply_transformers_compat()
 from TTS.api import TTS
 from TTS.config import load_config
 from TTS.tts.models import setup_model as setup_tts_model

@@ -10,8 +10,6 @@ import torchaudio
 from faster_whisper import WhisperModel
 from tqdm import tqdm
 
-from TTS.tts.layers.xtts.tokenizer import multilingual_cleaners
-
 from voice_platform.config import settings
 from voice_platform.stt import _whisper_device
 
@@ -49,6 +47,11 @@ def _transcribe_clip(
         initial_prompt=_LANGUAGE_PROMPTS.get(language),
     )
     text = "".join(segment.text for segment in segments).strip()
+    from voice_platform.transformers_compat import apply_transformers_compat
+
+    apply_transformers_compat()
+    from TTS.tts.layers.xtts.tokenizer import multilingual_cleaners
+
     return multilingual_cleaners(text, language)
 
 

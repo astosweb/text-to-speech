@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Optional
 
 from voice_platform.config import FINETUNE_DIR, settings
-from voice_platform.dataset import prepare_dataset
 
 
 class JobStatus(str, Enum):
@@ -145,6 +144,9 @@ def _update(job: FinetuneJob, **kwargs) -> FinetuneJob:
 
 
 def _run_training(job: FinetuneJob, train_csv: Path, eval_csv: Path) -> None:
+    from voice_platform.transformers_compat import apply_transformers_compat
+
+    apply_transformers_compat()
     from TTS.demos.xtts_ft_demo.utils.gpt_train import train_gpt
 
     output_path = str(_job_dir(job.id))
@@ -188,6 +190,8 @@ def prepare_and_train(
     whisper_model: Optional[str] = None,
 ) -> None:
     try:
+        from voice_platform.dataset import prepare_dataset
+
         _update(job, status=JobStatus.PREPARING, message="Building dataset…")
         dataset_dir = _job_dir(job.id) / "dataset"
         train_csv, eval_csv, total_seconds = prepare_dataset(

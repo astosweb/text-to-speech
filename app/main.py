@@ -147,6 +147,9 @@ def health():
 def ready():
     espeak_ok = False
     try:
+        from voice_platform.transformers_compat import apply_transformers_compat
+
+        apply_transformers_compat()
         from TTS.tts.utils.text.phonemizers.espeak_wrapper import ESpeak
 
         espeak_ok = ESpeak.is_available()
